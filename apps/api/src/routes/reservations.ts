@@ -1,89 +1,51 @@
-import { ReservationStatus, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { authenticate, AuthRequest, authorize } from "../middlewares/auth";
 import { validate } from "../middlewares/validate";
-import { sendNotification } from "../services/notification.service";
+import { conflict, expireDue, reader, withBook } from "../services/circulation";
 
 const router = Router();
-
-const createReservationSchema = z.object({
-  bookId: z.string().min(5),
+router.use(authenticate);
+router.get("/my", async (req: AuthRequest, res) => {
+  await expireDue();
+  res.json(await prisma.reservation.findMany({ where: { userId: req.user!.id },
+    include: { book: true }, orderBy: { requestedAt: "desc" } }));
 });
-
-router.get("/my", authenticate, async (req: AuthRequest, res) => {
-  const reservations = await prisma.reservation.findMany({
-    where: { userId: req.user!.id },
-    include: { book: true },
-    orderBy: { requestedAt: "desc" },
-  });
-
-  return res.json(reservations);
+router.get("/", authorize(Role.ADMIN, Role.FACULTY), async (_req, res) => {
+  await expireDue();
+  res.json(await prisma.reservation.findMany({ include: { user: reader, book: true },
+    orderBy: [{status: "asc"}, {requestedAt: "asc"}] }));
 });
-
-router.get("/", authenticate, authorize(Role.ADMIN, Role.FACULTY), async (_req, res) => {
-  const reservations = await prisma.reservation.findMany({
-    include: { user: true, book: true },
-    orderBy: [{ status: "asc" }, { requestedAt: "asc" }],
-  });
-
-  return res.json(reservations);
+router.post("/", validate(z.object({bookId: z.string().min(5)})), async (req: AuthRequest, res) => {
+  const userId = req.user!.id, bookId: string = req.body.bookId;
+  res.status(201).json(await withBook(bookId, async (tx, _available, waiting) => {
+    if (waiting.some(row => row.userId === userId)) conflict("Already in this queue");
+    if (await tx.transaction.findFirst({where: {userId, bookId, type: "ISSUE", returnedAt: null}}))
+      conflict("Already borrowed");
+    return tx.reservation.create({ data: { userId, bookId, queuePosition: waiting.length + 1 },
+      include: { book: true } });
+  }));
 });
-
-router.post("/", authenticate, validate(createReservationSchema), async (req: AuthRequest, res) => {
-  const existingQueue = await prisma.reservation.count({
-    where: { bookId: req.body.bookId, status: { in: [ReservationStatus.PENDING, ReservationStatus.APPROVED] } },
-  });
-
-  const reservation = await prisma.reservation.create({
-    data: {
-      userId: req.user!.id,
-      bookId: req.body.bookId,
-      queuePosition: existingQueue + 1,
-      status: ReservationStatus.PENDING,
-    },
-    include: { book: true },
-  });
-
-  return res.status(201).json(reservation);
+router.post("/:id/:action", async (req: AuthRequest, res) => {
+  const id = String(req.params.id), action = String(req.params.action);
+  const row = await prisma.reservation.findUnique({ where: { id } });
+  if (!row || !["approve","reject","cancel"].includes(action))
+    return res.status(404).json({message:"Unknown reservation or action"});
+  if (action === "cancel" ? row.userId !== req.user!.id : req.user!.role === "STUDENT")
+    return res.status(403).json({message:"Forbidden"});
+  await expireDue();
+  return res.json(await withBook(row.bookId, async (tx, available, waiting) => {
+    const current = waiting.find(r => r.id === id);
+    if (!current || (action !== "cancel" && current.status !== "PENDING"))
+      conflict("Reservation is no longer pending");
+    if (action === "approve" && waiting.findIndex(r => r.id === id) >= available)
+      conflict("Earlier readers have priority or no copy is free");
+    return tx.reservation.update({ where: { id }, data: {
+      status: action === "approve" ? "APPROVED" : action === "reject" ? "REJECTED" : "CANCELLED",
+      expiresAt: action === "approve" ? new Date(Date.now() + 48 * 3600000) : null,
+    }, include: { book: true } });
+  }));
 });
-
-router.post("/:id/approve", authenticate, authorize(Role.ADMIN, Role.FACULTY), async (req, res) => {
-  const id = String(req.params.id);
-  const reservation = await prisma.reservation.update({
-    where: { id },
-    data: {
-      status: ReservationStatus.APPROVED,
-      expiresAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
-    },
-    include: { user: true, book: true },
-  });
-
-  await sendNotification({
-    to: reservation.user.email,
-    subject: "Reservation approved",
-    message: `Your reservation for ${reservation.book.title} is approved.`,
-  });
-
-  return res.json(reservation);
-});
-
-router.post("/:id/reject", authenticate, authorize(Role.ADMIN, Role.FACULTY), async (req, res) => {
-  const id = String(req.params.id);
-  const reservation = await prisma.reservation.update({
-    where: { id },
-    data: { status: ReservationStatus.REJECTED },
-    include: { user: true, book: true },
-  });
-
-  await sendNotification({
-    to: reservation.user.email,
-    subject: "Reservation rejected",
-    message: `Your reservation for ${reservation.book.title} was rejected.`,
-  });
-
-  return res.json(reservation);
-});
-
 export default router;

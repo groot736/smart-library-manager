@@ -5,27 +5,23 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuthStore } from "../store/auth";
 
-const demoAccounts = [
-  { label: "Admin", email: "admin@unilib.ai", password: "Password@123" },
-  { label: "Faculty", email: "faculty@unilib.ai", password: "Password@123" },
-  { label: "Student", email: "student@unilib.ai", password: "Password@123" },
-];
-
 export const LoginPage = () => {
-  const [email, setEmail] = useState("admin@unilib.ai");
-  const [password, setPassword] = useState("Password@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const { setAuth } = useAuthStore();
   const navigate = useNavigate();
 
+  const [create, setCreate] = useState(false);
+  const [name, setName] = useState("");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
 
     try {
-      const res = await api.post("/auth/login", { email, password });
+      const res = await api.post(create ? "/auth/register" : "/auth/login", { email, password, name });
       setAuth(res.data.token, res.data.user, res.data.refreshToken);
-      navigate("/");
+      navigate(res.data.user.role === "ADMIN" ? "/admin" : "/dashboard");
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const message = (error.response?.data as { message?: string } | undefined)?.message;
@@ -36,54 +32,14 @@ export const LoginPage = () => {
     }
   };
 
-  const loginWithGoogleMock = async () => {
-    setError("");
-    try {
-      const res = await api.post("/auth/oauth/mock", {
-        provider: "google",
-        email,
-        name: email.split("@")[0].replace(/[._-]/g, " "),
-        role: "STUDENT",
-      });
-      setAuth(res.data.token, res.data.user, res.data.refreshToken);
-      navigate("/");
-    } catch {
-      setError("OAuth mock login failed. Please try normal login.");
-    }
-  };
-
-  return (
-    <div className="mx-auto max-w-md rounded-3xl border border-white/15 bg-white/10 p-6 backdrop-blur-xl">
-      <h1 className="mb-1 text-2xl font-bold">Welcome Back</h1>
-      <p className="mb-5 text-sm opacity-80">Sign in with your university account.</p>
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        {demoAccounts.map((account) => (
-          <button
-            key={account.email}
-            type="button"
-            onClick={() => {
-              setEmail(account.email);
-              setPassword(account.password);
-            }}
-            className="rounded-xl border border-white/25 px-3 py-1.5 text-xs hover:bg-white/10"
-          >
-            Use {account.label}
-          </button>
-        ))}
-      </div>
-
-      <form className="space-y-3" onSubmit={submit}>
-        <input className="field w-full" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" />
-        <input className="field w-full" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" />
-        {error ? <div className="rounded-xl border border-rose-300/30 bg-rose-400/15 p-2 text-sm text-rose-100">{error}</div> : null}
-        <button className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 px-4 py-2.5 font-semibold text-white">
-          Login
-        </button>
-        <button type="button" onClick={loginWithGoogleMock} className="w-full rounded-xl border border-white/25 bg-white/5 px-4 py-2.5 text-sm font-semibold hover:bg-white/10">
-          Continue with Google (Mock OAuth)
-        </button>
-      </form>
-    </div>
-  );
+  return <form onSubmit={submit} className="glass mx-auto my-12 max-w-md space-y-5 rounded-3xl p-7">
+    <p className="text-xs uppercase tracking-widest">UniLib AI · Library card</p>
+    <h1 className="text-3xl font-bold">{create ? "Join the library" : "Welcome back"}</h1>
+    {create && <input required minLength={2} className="field w-full" aria-label="Name" placeholder="Name" value={name} onChange={e=>setName(e.target.value)}/>}
+    <input required type="email" autoComplete="username" className="field w-full" aria-label="Email" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)}/>
+    <input required type="password" minLength={8} maxLength={72} autoComplete={create ? "new-password":"current-password"} className="field w-full" aria-label="Password" placeholder="Password · 8 or more characters" value={password} onChange={e=>setPassword(e.target.value)}/>
+    {error && <p role="alert">{error}</p>}
+    <button type="submit" className="action-btn w-full bg-emerald-500/30">{create ? "Create student account":"Sign in"}</button>
+    <button type="button" className="w-full underline" onClick={()=>{setCreate(!create);setError("");}}>{create ? "Already a member? Sign in":"Create a student account"}</button>
+  </form>;
 };

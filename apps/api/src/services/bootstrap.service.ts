@@ -1,15 +1,6 @@
 import bcrypt from "bcryptjs";
-import { ReservationStatus, Role, TransactionType } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { autoTagBook } from "./ai.service";
-
-const DEMO_PASSWORD = "Password@123";
-
-const demoUsers = [
-  { name: "Admin User", email: "admin@unilib.ai", role: Role.ADMIN, branch: "Main" },
-  { name: "Faculty User", email: "faculty@unilib.ai", role: Role.FACULTY, branch: "Engineering" },
-  { name: "Student User", email: "student@unilib.ai", role: Role.STUDENT, branch: "Science" },
-];
 
 const demoBooks = [
   {
@@ -156,80 +147,19 @@ const createGeneratedBooks = (count: number) => {
 const libraryBooks = [...demoBooks, ...createGeneratedBooks(120)];
 
 export const ensureDemoData = async () => {
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
-
-  for (const user of demoUsers) {
-    await prisma.user.upsert({
-      where: { email: user.email },
-      update: {
-        name: user.name,
-        role: user.role,
-        branch: user.branch,
-        isVerified: true,
-      },
-      create: {
-        ...user,
-        passwordHash,
-        isVerified: true,
-      },
-    });
-  }
-
   for (const book of libraryBooks) {
     await prisma.book.upsert({
-      where: { isbn: book.isbn },
-      update: {
-        title: book.title,
-        author: book.author,
-        description: book.description,
-        category: book.category,
-        totalCopies: book.totalCopies,
-        availableCopies: book.availableCopies,
-        rating: book.rating,
-        branch: book.branch,
-      },
-      create: {
-        ...book,
-        tags: autoTagBook(book.description, book.category),
-        language: "English",
-      },
+      where: { isbn: book.isbn }, update: {},
+      create: { ...book, availableCopies: book.totalCopies, tags: autoTagBook(book.description, book.category), language:"English" },
     });
   }
-
-  const activityExists = await prisma.transaction.count();
-  if (activityExists > 0) return;
-
-  const student = await prisma.user.findUnique({ where: { email: "student@unilib.ai" } });
-  const [book1, book2] = await prisma.book.findMany({
-    orderBy: [{ rating: "desc" }, { createdAt: "asc" }],
-    take: 2,
-  });
-
-  if (!student || !book1) return;
-
-  await prisma.transaction.create({
-    data: {
-      userId: student.id,
-      bookId: book1.id,
-      type: TransactionType.ISSUE,
-      issuedAt: new Date(),
-      dueDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
-    },
-  });
-
-  await prisma.book.update({
-    where: { id: book1.id },
-    data: { availableCopies: { decrement: 1 } },
-  });
-
-  if (book2) {
-    await prisma.reservation.create({
-      data: {
-        userId: student.id,
-        bookId: book2.id,
-        queuePosition: 1,
-        status: ReservationStatus.PENDING,
-      },
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const pwd = process.env.ADMIN_PASSWORD;
+  if (email && pwd) {
+    if (pwd.length < 12 || Buffer.byteLength(pwd) > 72) throw Error("Admin password must be 12–72 bytes");
+    await prisma.user.upsert({
+      where: { email }, update: {},
+      create: { name:"Librarian", email, passwordHash:await bcrypt.hash(pwd, 12), role:"ADMIN", isVerified:true },
     });
   }
 };

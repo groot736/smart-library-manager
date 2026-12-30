@@ -44,12 +44,6 @@ export const AdminDashboardPage = () => {
       setReservations(reservationsRes.data);
       setUsers(usersRes.data);
     } catch {
-      setTotals({ booksCount: 250, usersCount: 1300, activeReservations: 42 });
-      setTopIssued([
-        { title: "DDIA", issueCount: 120 },
-        { title: "Deep Learning with Python", issueCount: 98 },
-        { title: "Modern OS", issueCount: 76 },
-      ]);
       setNotice("Admin APIs unavailable or unauthorized. Login as admin to use controls.");
     }
   };
@@ -59,7 +53,7 @@ export const AdminDashboardPage = () => {
       void loadAdminData();
     }, 0);
 
-    const socket = io(import.meta.env.VITE_SOCKET_URL ?? "http://localhost:4000");
+    const socket = io(import.meta.env.VITE_SOCKET_URL ?? window.location.origin, {auth: {token: localStorage.getItem("unilib_token")}});
     socket.on("analytics:update", () => setLiveEvents((prev) => prev + 1));
     return () => {
       clearTimeout(timer);
@@ -92,7 +86,7 @@ export const AdminDashboardPage = () => {
   const reviewReservation = async (id: string, action: "approve" | "reject") => {
     try {
       await api.post(`/reservations/${id}/${action}`);
-      setNotice(`Reservation ${action}d successfully.`);
+      setNotice(`Reservation ${action === "approve" ? "approved" : "rejected"}.`);
       await loadAdminData();
     } catch {
       setNotice(`Unable to ${action} reservation.`);
@@ -148,10 +142,10 @@ export const AdminDashboardPage = () => {
         <section className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-lg">
           <h2 className="mb-2 text-lg font-semibold">Pending Reservations</h2>
           <div className="space-y-2 text-sm">
-            {reservations.filter((r) => r.status === "PENDING").slice(0, 8).map((reservation) => (
+            {reservations.filter((r) => r.status === "PENDING").map((reservation) => (
               <div key={reservation.id} className="rounded-xl bg-black/15 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span>{reservation.book.title}</span>
+                  <span>{reservation.book.title} · {reservation.user?.name}</span>
                   <span>Queue #{reservation.queuePosition}</span>
                 </div>
                 <div className="mt-2 flex gap-2">

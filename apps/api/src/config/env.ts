@@ -6,9 +6,9 @@ dotenv.config();
 const envSchema = z.object({
   PORT: z.string().default("4000"),
   DATABASE_URL: z.string(),
-  JWT_SECRET: z.string(),
+  JWT_SECRET: z.string().min(32),
   JWT_EXPIRY: z.string().default("7d"),
-  JWT_REFRESH_SECRET: z.string().default("dev-refresh-secret-change-me"),
+  JWT_REFRESH_SECRET: z.string().min(32),
   JWT_REFRESH_EXPIRY: z.string().default("30d"),
   SMTP_HOST: z.string().default("smtp.example.com"),
   SMTP_PORT: z.string().default("587"),
@@ -24,4 +24,5 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+if (parsed.data.JWT_SECRET === parsed.data.JWT_REFRESH_SECRET) throw Error("Use distinct JWT keys");
 export const env = parsed.data;

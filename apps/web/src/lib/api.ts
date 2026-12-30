@@ -1,7 +1,8 @@
+import { useAuthStore } from "../store/auth";
 import axios from "axios";
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:4000/api",
+  baseURL: import.meta.env.VITE_API_URL ?? "/api",
 });
 
 let refreshRequest: Promise<string | null> | null = null;
@@ -35,12 +36,13 @@ api.interceptors.response.use(
 
           if (!newAccessToken) return null;
 
-          localStorage.setItem("unilib_token", newAccessToken);
+          useAuthStore.getState().setTokens(newAccessToken, newRefreshToken);
           if (newRefreshToken) localStorage.setItem("unilib_refresh_token", newRefreshToken);
 
           return newAccessToken;
         })
         .catch(() => {
+          useAuthStore.getState().logout();
           localStorage.removeItem("unilib_token");
           localStorage.removeItem("unilib_refresh_token");
           return null;

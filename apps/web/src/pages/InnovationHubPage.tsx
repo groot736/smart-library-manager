@@ -124,7 +124,7 @@ export const InnovationHubPage = () => {
   }, [readerNotes, selectedBookId]);
 
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_SOCKET_URL ?? "http://localhost:4000");
+    const socket = io(import.meta.env.VITE_SOCKET_URL ?? window.location.origin, {auth: {token: localStorage.getItem("unilib_token")}});
     socketRef.current = socket;
 
     socket.on("reading-room:system", (payload: { message: string }) => {

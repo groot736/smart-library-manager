@@ -1,0 +1,39 @@
+name: UniLib integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  circulation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: unilib_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1/unilib_test
+      TEST_DATABASE: disposable
+      ADMIN_EMAIL: staff@example.invalid
+      SERVE_WEB: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: |
+          for name in JWT_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"; done
+      - run: npm ci
+      - run: npm run prisma:generate -w apps/api
+      - run: npx prisma db push --schema apps/api/prisma/schema.prisma
+      - run: npm run build
+      - run: npm test
+      - run: |
+          npm run start -w apps/api &
+          curl -sf --retry 12 --retry-connrefused http://localhost:4000/health
+          curl -sf http://localhost:4000/dashboard | grep 'UniLib AI'

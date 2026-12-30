@@ -87,7 +87,7 @@ router.get("/study-matches", authenticate, async (req: AuthRequest, res) => {
   return res.json(matches);
 });
 
-router.get("/leaderboard", async (_req, res) => {
+router.get("/leaderboard", authenticate, async (_req, res) => {
   const leaderboard = await getLeaderboard();
   return res.json(leaderboard);
 });

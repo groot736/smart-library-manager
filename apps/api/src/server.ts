@@ -1,3 +1,4 @@
+import jwt from "jsonwebtoken";
 import { createServer } from "http";
 import { Server as SocketIOServer } from "socket.io";
 import { env } from "./config/env";
@@ -8,7 +9,17 @@ import { ensureDemoData } from "./services/bootstrap.service";
 const server = createServer(app);
 
 const io = new SocketIOServer(server, {
-  cors: { origin: "*" },
+  cors: { origin: env.APP_BASE_URL },
+});
+
+io.use(async (socket, next) => {
+  try {
+    const data = jwt.verify(socket.handshake.auth.token, env.JWT_SECRET) as { id: string };
+    const user = await prisma.user.findUniqueOrThrow({where:{id:data.id},select:{name:true,role:true}});
+    socket.data.name = user.name;
+    if (user.role === "ADMIN") await socket.join("staff");
+    next();
+  } catch { next(new Error("Sign in again")); }
 });
 
 io.on("connection", (socket) => {
@@ -23,24 +34,24 @@ io.on("connection", (socket) => {
     socket.join(`reading-room:${payload.roomId}`);
     io.to(`reading-room:${payload.roomId}`).emit("reading-room:system", {
       roomId: payload.roomId,
-      message: `${payload.userName || "A reader"} joined the room`,
+      message: `${socket.data.name} joined the room`,
       at: new Date().toISOString(),
     });
   });
 
   socket.on("reading-room:message", (payload: { roomId: string; userName: string; message: string }) => {
-    if (!payload?.roomId || !payload?.message) return;
+    if (!socket.rooms.has(`reading-room:${payload?.roomId}`) || typeof payload?.message !== "string" || payload.message.length > 2000) return;
     io.to(`reading-room:${payload.roomId}`).emit("reading-room:message", {
-      userName: payload.userName,
+      userName: socket.data.name,
       message: payload.message,
       at: new Date().toISOString(),
     });
   });
 
   socket.on("reading-room:highlight", (payload: { roomId: string; userName: string; highlight: string }) => {
-    if (!payload?.roomId || !payload?.highlight) return;
+    if (!socket.rooms.has(`reading-room:${payload?.roomId}`) || typeof payload?.highlight !== "string" || payload.highlight.length > 2000) return;
     io.to(`reading-room:${payload.roomId}`).emit("reading-room:highlight", {
-      userName: payload.userName,
+      userName: socket.data.name,
       highlight: payload.highlight,
       at: new Date().toISOString(),
     });
@@ -50,11 +61,11 @@ io.on("connection", (socket) => {
 const port = Number(env.PORT);
 
 const startServer = async () => {
-  try {
+  await prisma.$connect();
+  if (process.env.SEED_CATALOG === "true") {
     await ensureDemoData();
     console.log("Demo data ensured");
-  } catch (err) {
-    console.error("Demo data bootstrap failed", err);
+
   }
 
   server.listen(port, () => {
@@ -76,7 +87,7 @@ const captureRealtimeStats = async () => {
     take: 5,
   });
 
-  io.emit("analytics:update", { mostIssued, timestamp: new Date().toISOString() });
+  io.to("staff").emit("analytics:update", { mostIssued, timestamp: new Date().toISOString() });
 };
 
 setInterval(() => {

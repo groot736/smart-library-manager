@@ -25,12 +25,14 @@ export const BookDetailPage = () => {
         setRecommendations(res.data.recommendations ?? []);
       })
       .catch(() => {
-        const fallback = demoBooks.find((b) => b.id === id) ?? demoBooks[0];
+        const fallback = demoBooks.find((b) => b.id === id);
+        if (!fallback) { setMessage("This book could not be loaded."); return; }
         setBook(fallback);
         setRecommendations(demoBooks.filter((b) => b.id !== fallback.id && b.category === fallback.category).slice(0, 4));
       });
   }, [id]);
 
+  if (book.id !== id) return <p role="status">{message || "Loading title…"}</p>;
   const requireAuth = () => {
     if (user) return true;
     setMessage("Please login first to issue or reserve books.");
@@ -41,10 +43,11 @@ export const BookDetailPage = () => {
     if (!requireAuth()) return;
     setIsBusy(true);
     try {
-      await api.post("/transactions/issue", { bookId: book.id, dueInDays: 14 });
+      const result = await api.post("/transactions/issue", { bookId: book.id, dueInDays: 14 });
+      setBook(result.data.book);
       setMessage("Book issued successfully. Check your dashboard for due date.");
     } catch {
-      setMessage("Issue failed. Book may be unavailable or request not allowed.");
+      setMessage("Check your loans and queue approval. No unreserved copy may be available.");
     } finally {
       setIsBusy(false);
     }

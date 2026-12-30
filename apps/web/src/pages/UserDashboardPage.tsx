@@ -32,7 +32,7 @@ export const UserDashboardPage = () => {
   }, []);
 
   const activeIssues = useMemo(
-    () => transactions.filter((t) => t.type === "ISSUE" || t.type === "RENEWAL"),
+    () => transactions.filter((t) => t.type === "ISSUE" && !t.returnedAt),
     [transactions],
   );
 
@@ -57,7 +57,7 @@ export const UserDashboardPage = () => {
       setNotice("Renewal successful (+7 days).");
       await loadData();
     } catch {
-      setNotice("Renewal failed. Try again.");
+      setNotice("Renew once before the due date, provided nobody is waiting.");
     }
   };
 
@@ -67,8 +67,8 @@ export const UserDashboardPage = () => {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="metric-card"><Clock3 /><div><p>Issued Books</p><h3>{activeIssues.length}</h3></div></div>
-        <div className="metric-card"><TimerReset /><div><p>Reservations</p><h3>{reservations.length}</h3></div></div>
-        <div className="metric-card"><Receipt /><div><p>Pending Fine</p><h3>{pendingFine.toFixed(0)}</h3></div></div>
+        <div className="metric-card"><TimerReset /><div><p>Reservations</p><h3>{reservations.filter(r => ["PENDING","APPROVED"].includes(r.status)).length}</h3></div></div>
+        <div className="metric-card"><Receipt /><div><p>Late fees incurred</p><h3>{pendingFine.toFixed(0)}</h3></div></div>
       </div>
 
       {notice ? <div className="glass p-3 text-sm">{notice}</div> : null}
@@ -94,9 +94,14 @@ export const UserDashboardPage = () => {
         <h2 className="mb-3 text-lg font-semibold">Reservation Queue</h2>
         <div className="space-y-2 text-sm">
           {reservations.map((reservation) => (
-            <div key={reservation.id} className="flex items-center justify-between rounded-xl bg-black/15 p-3">
+            <div key={reservation.id} className="flex flex-wrap gap-3 items-center justify-between rounded-xl bg-black/15 p-3">
               <span>{reservation.book.title}</span>
-              <span>Queue #{reservation.queuePosition} | {reservation.status}</span>
+              <span>{reservation.status === "PENDING" ? "Queue #" + reservation.queuePosition : reservation.status}</span>
+              {reservation.status === "APPROVED" && <a href={"/books/"+reservation.book.id} className="underline">Collect by {new Date(reservation.expiresAt!).toLocaleString()}</a>}
+              {["APPROVED","PENDING"].includes(reservation.status) && <button className="action-btn" onClick={async () => {
+                try { await api.post("/reservations/"+reservation.id+"/cancel"); setNotice("Reservation cancelled."); await loadData(); }
+                catch { setNotice("Unable to cancel. Refresh and check the reservation."); }
+              }}>Cancel reservation</button>}
             </div>
           ))}
           {reservations.length === 0 ? <div className="opacity-70">No reservations yet.</div> : null}
@@ -107,7 +112,7 @@ export const UserDashboardPage = () => {
         <h2 className="mb-3 text-lg font-semibold">Transaction History</h2>
         <div className="space-y-2 text-sm">
           {transactions.slice(0, 8).map((tx) => (
-            <div key={tx.id} className="flex items-center justify-between rounded-xl bg-black/15 p-3">
+            <div key={tx.id} className="flex flex-wrap gap-3 items-center justify-between rounded-xl bg-black/15 p-3">
               <span>{tx.book.title}</span>
               <span>{tx.type} {tx.fineAmount ? `| Fine: ${tx.fineAmount}` : ""}</span>
             </div>

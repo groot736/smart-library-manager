@@ -99,6 +99,7 @@ router.get("/:id", async (req, res) => {
 
 router.post("/", authenticate, authorize(Role.ADMIN), validate(createBookSchema), async (req, res) => {
   const input = req.body;
+  if (input.availableCopies !== input.totalCopies) return res.status(400).json({message:"New copies must be available"});
   const book = await prisma.book.create({
     data: {
       ...input,
@@ -112,7 +113,7 @@ router.post("/", authenticate, authorize(Role.ADMIN), validate(createBookSchema)
   return res.status(201).json(book);
 });
 
-router.put("/:id", authenticate, authorize(Role.ADMIN), async (req, res) => {
+router.put("/:id", authenticate, authorize(Role.ADMIN), validate(createBookSchema.omit({totalCopies:true, availableCopies:true}).partial().strict()), async (req, res) => {
   const id = String(req.params.id);
   const book = await prisma.book.update({
     where: { id },
