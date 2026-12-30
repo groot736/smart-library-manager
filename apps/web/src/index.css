@@ -128,3 +128,16 @@ body {
   font-size: 0.85rem;
   opacity: 0.85;
 }
+
+
+:root{--bg-a:#102327;--bg-b:#091b22}
+.reading-room.glass{border-color:#e2c79b45;background:linear-gradient(122deg,#113837f5,#18232aea);color:#fff9ef;box-shadow:0 16px 48px #05121325;padding:clamp(20px,4vw,46px)}
+.reading-room h1.gradient-heading{font:normal clamp(46px,5.2vw,80px)/1 Georgia,serif;letter-spacing:-.053em;color:#ffebc9;background:none;-webkit-text-fill-color:currentColor;max-width:12em}
+.reading-room .guest-link{color:#243224;background:#ffedce;font-weight:700}
+.reading-room .guest-link:hover{background:#fff}
+.reading-room .glass{background:#152330;color:#fefaf1}
+.reading-room input{color:inherit}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+}

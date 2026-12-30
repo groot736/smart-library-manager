@@ -1,5 +1,9 @@
 # UniLib AI
 
+**[Open the interactive demo ↗](https://groot736.github.io/groot736/unilib/)**
+
+Browse the sample catalog and manage a guest shelf on this device.
+
 A university library app for finding titles, requesting reservations and managing loans. The web client and API share an npm workspace, with PostgreSQL storing books, users and circulation records.
 
 [Frontend preview](https://web-six-chi-77.vercel.app/) · [Architecture](docs/ARCHITECTURE.md) · [API guide](docs/API.md) · [Database schema](apps/api/prisma/schema.prisma)

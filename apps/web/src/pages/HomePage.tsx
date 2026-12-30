@@ -100,17 +100,17 @@ export const HomePage = () => {
 
   return (
     <div className="space-y-8">
-      <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass rounded-3xl p-6">
+      <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass reading-room rounded-3xl p-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
           <div className="space-y-3">
-            <p className="text-xs uppercase tracking-[0.32em] text-cyan-200/90">AI Powered University Library</p>
-            <h1 className="gradient-heading text-3xl font-extrabold md:text-5xl">Discover, reserve, and manage academic resources with intelligence.</h1>
-            <p className="max-w-3xl text-sm opacity-80 md:text-base">Semantic search, predictive demand analytics, real-time admin insights, and recommendation engine - everything tuned for real university operations.</p>
+            <p className="text-xs uppercase tracking-[0.32em] text-cyan-200/90">UniLib / Reading room</p>
+            <h1 className="gradient-heading text-3xl font-extrabold md:text-5xl">What will you read next?</h1>
+            <p className="max-w-3xl text-sm opacity-80 md:text-base">Search by title or topic, check availability and reserve a copy.</p>
             <div className="mt-5"><SmartSearchBar onSearch={onSmartSearch} /></div>
             <div className="flex flex-wrap gap-2 pt-2 text-xs opacity-85">
-              <span className="panel">Visible Cards: {summary.totalVisible}</span>
-              <span className="panel">Categories in Trend: {summary.uniqueCategories}</span>
-              <span className="panel">Realtime Enabled</span>
+              <span className="panel">Titles shown · {summary.totalVisible}</span>
+              <span className="panel">Subjects · {summary.uniqueCategories}</span>
+              <a className="panel guest-link" href="/studio/index.html">Try the guest library ↗</a>
             </div>
           </div>
 
