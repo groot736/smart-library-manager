@@ -39,7 +39,23 @@ jobs:
           curl -sf http://localhost:4000/dashboard | grep 'UniLib AI'
       - run: echo "{}" > apps/api/test/package.json && npm install --prefix apps/api/test --ignore-scripts --no-save playwright-core@1.55.0
       - run: node apps/api/test/browser.mjs
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
       - run: |
           node scripts/init-local.mjs
-          docker compose config -q
-          docker build -t unilib-ci .
+          docker compose up --build -d
+          curl -fsS --retry 16 --retry-delay 3 --retry-all-errors http://localhost:4000/health
+          curl -fsS http://localhost:4000/api/books | node -e "let data='';process.stdin.on('data',c=>data+=c).on('end',()=>{if(JSON.parse(data).length<120)process.exit(1)})"
+          curl -fsS http://localhost:4000/login | grep 'UniLib AI'
+      - if: failure()
+        run: docker compose logs api --tail 40
+      - if: always()
+        run: docker compose down

@@ -1,8 +1,8 @@
 # UniLib AI
 
-**[Guest library](https://groot736.github.io/groot736/unilib/)** · [API guide](docs/API.md) · [Schema](apps/api/prisma/schema.prisma)
+**[Shared live library](https://campus-lab-groot736.auralbasin4.chatgpt.site/unilib/)** · **[Guest library](https://groot736.github.io/groot736/unilib/)** · [API guide](docs/API.md) · [Schema](apps/api/prisma/schema.prisma)
 
-Search a campus catalog, request a book and follow it from the librarian’s queue to a reader’s loan history. The guest library runs on this device with a sample catalog, five-minute holds and fifteen-minute loans.
+Search a campus catalog, request a book and follow it from the librarian’s queue to a reader’s loan history. The shared sample uses a [D1 service](https://github.com/groot736/groot736/tree/main/campus) with automatic loan expiry and no personal data entry. The guest library runs on this device with a sample catalog, five-minute holds and fifteen-minute loans.
 
 ![UniLib AI interface](assets/demo.png)
 
