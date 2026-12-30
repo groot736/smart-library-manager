@@ -53,3 +53,4 @@ article button{width:100%}
 @media(max-width:1020px){#books{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){#books{grid-template-columns:1fr}.top{padding:8px 0 20px}.controls{margin-bottom:28px}}
 
+article button:disabled{opacity:.6;cursor:default}.book{max-width:100%;padding:16px;font-size:19px;overflow-wrap:anywhere}.row{flex-wrap:wrap}

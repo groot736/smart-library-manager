@@ -80,7 +80,6 @@ router.get("/scan/:code", async (req, res) => {
 router.get("/:id", async (req, res) => {
   const book = await prisma.book.findUnique({
     where: { id: req.params.id },
-    include: { reservations: true, transactions: true },
   });
 
   if (!book) return res.status(404).json({ message: "Book not found" });

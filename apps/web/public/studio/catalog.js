@@ -40,7 +40,7 @@ export const books = [
   },
   {
     id: "b4",
-    title: "Quantum Mechanics Essentials",
+    title: "Introduction to Quantum Mechanics",
     author: "David J. Griffiths",
     isbn: "9781107189638",
     description: "Conceptual understanding of quantum systems.",
@@ -52,3 +52,13 @@ export const books = [
     branch: "Science",
   },
 ];
+for (const [title,author,category,branch,tags] of [
+  ['Introduction to Algorithms','Cormen, Leiserson, Rivest & Stein','Computer Science','Engineering','dsa graphs sorting'],
+  ['Clean Code','Robert C. Martin','Software Engineering','Main','programming refactoring'],
+  ['Digital Design','M. Morris Mano','Electronics','Engineering','logic circuits'],
+  ['The Design of Everyday Things','Don Norman','Design','Main','ux usability'],
+  ['Computer Networks','Andrew S. Tanenbaum','Computer Science','Engineering','networking tcp'],
+  ['Discrete Mathematics','Kenneth H. Rosen','Mathematics','Science','sets graphs'],
+  ['University Physics','Young & Freedman','Physics','Science','mechanics energy'],
+  ['Operating Systems in Depth','Thomas W. Doeppner','Computer Science','Engineering','os concurrency']
+]) books.push({id:'b'+(books.length+1),title,author,category,branch,tags:tags.split(' '),availableCopies:3,totalCopies:3});

@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { chromium } from 'playwright-core';
+const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+try {
+  const page=await browser.newPage({baseURL:'http://localhost:4000'});
+  page.setDefaultTimeout(9000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const click=name=>page.getByRole('button',{name, exact:true}).click();
+  await page.goto('/login');
+  await click('Create a student account');
+  await page.getByLabel('Name',{exact:true}).fill('Test Reader');
+  await page.getByLabel('Email',{exact:true}).fill(randomUUID()+'@example.invalid');
+  await page.getByLabel('Password',{exact:true}).fill(randomUUID());
+  await click('Create student account');
+  await page.waitForURL('**/dashboard');
+  const books=await (await page.request.get('/api/books')).json();
+  const title=books.find(b=>b.availableCopies>1 && b.title.startsWith('Computer')) || books.find(b=>b.availableCopies>1);
+  await page.goto('/books/'+title.id);
+  await click('Issue Book');
+  await page.getByText(/Book issued successfully/).waitFor();
+  await page.goto('/dashboard');
+  await click('Renew');
+  await page.getByText(/Renewal successful/).waitFor();
+  await click('Return');
+  await page.getByText(/Book returned successfully/).waitFor();
+  await page.getByText('No active issued books.').waitFor();
+  await click('Logout');
+  await page.waitForURL('**/login');
+  await page.getByLabel('Email',{exact:true}).fill(process.env.ADMIN_EMAIL);
+  await page.getByLabel('Password',{exact:true}).fill(process.env.ADMIN_PASSWORD);
+  await click('Sign in');
+  await page.waitForURL('**/admin');
+  await page.getByText('Test Reader',{exact:true}).first().waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser signup, checkout, renewal, return and librarian login');
+} finally {await browser.close();}

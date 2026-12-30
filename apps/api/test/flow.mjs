@@ -34,6 +34,7 @@ try {
   assert.equal((await call("users",a)).status,403);
   const book = await ok("books",staff,{title:"Concurrency",author:"Lab",description:"An isolated test title",isbn:randomUUID(),category:"Systems",availableCopies:1,totalCopies:1});
   const bookId=book.id, qty=async()=> (await ok("books/"+bookId)).availableCopies;
+  assert.equal((await ok("books/"+bookId)).transactions, undefined);
   const holds=await Promise.all([1,2].map(()=>call("reservations",a,{bookId})));
   assert.deepEqual(holds.map(h=>h.status).sort(),[201,409]);
   const first=holds.find(h=>h.status===201).data,second=await ok("reservations",b,{bookId});
@@ -42,6 +43,10 @@ try {
   assert.equal((await call(review(second.id),staff,{})).status,409);
   await ok(review(first.id),staff,{});
   assert.equal((await call("transactions/issue",b,{bookId})).status,409);
+  const catalogBook=(await ok("books?q=Deep%20Learning%20with%20Python"))[0];
+  await ok("transactions/issue",a,{bookId:catalogBook.id});
+  await ensureDemoData();
+  assert.equal((await ok("books/"+catalogBook.id)).availableCopies,catalogBook.availableCopies-1);
   const loan=await ok("transactions/issue",a,{bookId});
   assert.equal(await qty(),0);
   assert.equal((await ok("reservations/my",a))[0].status,"FULFILLED");

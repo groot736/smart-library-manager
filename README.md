@@ -1,55 +1,35 @@
 # UniLib AI
 
-**[Open the interactive demo ↗](https://groot736.github.io/groot736/unilib/)**
+**[Guest library](https://groot736.github.io/groot736/unilib/)** · [API guide](docs/API.md) · [Schema](apps/api/prisma/schema.prisma)
 
-Browse the sample catalog and manage a guest shelf on this device.
+Search a campus catalog, request a book and follow it from the librarian’s queue to a reader’s loan history. The guest library runs on this device with a sample catalog, five-minute holds and fifteen-minute loans.
 
-A university library app for finding titles, requesting reservations and managing loans. The web client and API share an npm workspace, with PostgreSQL storing books, users and circulation records.
+![UniLib AI interface](assets/demo.png)
 
-[Frontend preview](https://web-six-chi-77.vercel.app/) · [Architecture](docs/ARCHITECTURE.md) · [API guide](docs/API.md) · [Database schema](apps/api/prisma/schema.prisma)
+## Run the full application
 
-![UniLib AI library interface](assets/demo.png)
-
-## What to try
-
-- **Find a book.** Search for `available computer science books above 4`. The [search service](apps/api/src/services/ai.service.ts) extracts filters, builds Prisma queries and ranks matches using metadata, title tokens and acronyms.
-- **Reserve a title.** A signed-in reader can submit a request and view their own reservations. Faculty and administrators can review the wider queue through [role-gated routes](apps/api/src/routes/reservations.ts).
-- **Follow a loan.** Inspect the [transaction routes](apps/api/src/routes/transactions.ts), [fine calculation](apps/api/src/services/fine.service.ts) and [analytics](apps/api/src/routes/analytics.ts) to see how circulation data reaches the dashboard.
-
-The search and recommendation features use application logic and catalog data. The frontend includes [sample data](apps/web/src/lib/mock.ts) for previewing the interface. Run the API and database locally to test persistent changes.
-
-## Run locally
-
-Use Node.js, npm, Docker Compose and a Bash-compatible shell. Run commands from the repository root.
+Install Node 22 and Docker Compose. From a fresh clone run
 
 ```sh
-git clone https://github.com/groot736/smart-library-manager.git
-cd smart-library-manager
-npm ci
-cp -n apps/api/.env.example apps/api/.env
-docker compose up -d postgres
+node scripts/init-local.mjs
+docker compose up --build
 ```
 
-Set `DATABASE_URL` to match the development database in [docker-compose.yml](docker-compose.yml). Set your own `JWT_SECRET` and `JWT_REFRESH_SECRET` in `apps/api/.env`. Keep credentials local. Once PostgreSQL is ready, initialize a fresh development database.
+Open [localhost:4000](http://localhost:4000). The initializer writes a private .env file and refuses to overwrite it. Keep the file with your local installation. The container uses a persistent PostgreSQL volume, a single origin for the React build, Express API and authenticated Socket.IO, and a sample catalog. Only the web port binds to localhost.
 
-```sh
-npm run prisma:generate -w apps/api
-npm run prisma:migrate -w apps/api
-npm run prisma:seed -w apps/api
-npm run dev
-```
+1. Create a student account with sample details. Open a book and choose Reserve.
+2. In a private browser window sign in with the generated ADMIN_EMAIL and ADMIN_PASSWORD from .env. Use Admin to approve the first request.
+3. Refresh My Library as the reader. Open the pickup link and issue the book. Renew once, return it and check the history.
 
-Open [the web client](http://localhost:5173). [The API client](apps/web/src/lib/api.ts) defaults to `http://localhost:4000/api`. Set `VITE_API_URL` when pointing the client at another backend.
+## How it works
 
-## Project map
+- The server takes a PostgreSQL row lock per book. Concurrent requests share a single copy count and a reservation queue. An approved request expires in 48 hours. Earlier readers have priority.
+- Each loan has a single open ISSUE record. Renewals update its due date and add history. Return closes the issue and restores one copy. Late fees accrue at five units per day after one grace day.
+- Search parses metadata, topics and acronyms. Recommendations use circulation history. These features run without an external model key.
+- Sample catalog initialization inserts missing titles and leaves existing stock and accounts alone. Student signup does not verify email ownership. Mock OAuth and public staff passwords are disabled.
 
-| Directory | Responsibility |
-| --- | --- |
-| [apps/web](apps/web) | React, TypeScript, Vite, Zustand and dashboard views |
-| [apps/api](apps/api) | Express routes, Zod validation, Prisma and application services |
-| [apps/api/prisma](apps/api/prisma) | Relational schema and migrations |
-| [scripts](scripts) | Local setup and Docker utilities |
+## Verification
 
-Run `npm run build` to compile both applications and `npm run lint` for the web client. The root test script is a placeholder.
+[CI](.github/workflows/circulation.yml) builds the client and API, runs [PostgreSQL checks](apps/api/test/flow.mjs), exercises Chrome and builds the Docker image. The API suite requires a disposable database ending in _test and TEST_DATABASE=disposable. It writes fixtures and should never use a real catalog.
 
-[Subhadeep Mondal](https://github.com/groot736)
+For real campus use, integrate university identity verification, review retention and reading-history consent, use managed migrations and configure HTTPS, rate limits and backups. Start with a fresh database. Older installations may contain inconsistent loans or seeded accounts and should be audited before migration.

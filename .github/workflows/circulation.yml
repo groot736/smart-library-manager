@@ -37,3 +37,9 @@ jobs:
           npm run start -w apps/api &
           curl -sf --retry 12 --retry-connrefused http://localhost:4000/health
           curl -sf http://localhost:4000/dashboard | grep 'UniLib AI'
+      - run: echo "{}" > apps/api/test/package.json && npm install --prefix apps/api/test --ignore-scripts --no-save playwright-core@1.55.0
+      - run: node apps/api/test/browser.mjs
+      - run: |
+          node scripts/init-local.mjs
+          docker compose config -q
+          docker build -t unilib-ci .

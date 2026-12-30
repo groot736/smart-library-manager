@@ -384,7 +384,7 @@ export const predictBookAvailability = async (bookId: string) => {
 
 export const getStudyMatches = async (userId: string) => {
   const myIssues = await prisma.transaction.findMany({
-    where: { userId, type: { in: ["ISSUE", "RENEWAL"] } },
+    where: { userId, type: "ISSUE", returnedAt: null },
     select: { bookId: true },
   });
 
@@ -395,7 +395,7 @@ export const getStudyMatches = async (userId: string) => {
     where: {
       bookId: { in: myBookIds },
       userId: { not: userId },
-      type: { in: ["ISSUE", "RENEWAL"] },
+      type: "ISSUE", returnedAt: null,
     },
     include: {
       user: { select: { id: true, name: true, role: true, branch: true } },
@@ -600,3 +600,4 @@ export const getBookSummaryByMode = async (bookId: string, mode: "short" | "deta
     summary: `${book.description} Category: ${book.category}. Author: ${book.author}. Branch context: ${book.branch}.`,
   };
 };
+
