@@ -9,6 +9,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
+    "prisma:sync": "prisma db push --skip-generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:seed": "tsx src/services/seed.ts"
   },

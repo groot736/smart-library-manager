@@ -7,4 +7,4 @@ RUN npm ci && npm run prisma:generate -w apps/api && npm run build
 ENV SERVE_WEB=true NODE_ENV=production
 USER node
 EXPOSE 4000
-CMD ["sh","-c","node_modules/.bin/prisma db push --skip-generate --schema apps/api/prisma/schema.prisma && exec node apps/api/dist/server.js"]
+CMD ["sh","-c","npm run prisma:sync -w apps/api && exec node apps/api/dist/server.js"]

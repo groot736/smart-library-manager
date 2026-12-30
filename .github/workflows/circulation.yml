@@ -30,7 +30,7 @@ jobs:
           for name in JWT_SECRET JWT_REFRESH_SECRET ADMIN_PASSWORD; do echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"; done
       - run: npm ci
       - run: npm run prisma:generate -w apps/api
-      - run: npx prisma db push --schema apps/api/prisma/schema.prisma
+      - run: npm run prisma:sync -w apps/api
       - run: npm run build
       - run: npm test
       - run: |
